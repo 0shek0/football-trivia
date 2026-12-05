@@ -6,6 +6,7 @@ import {
   bushesGeometry, flagGeometry, foamGeometry, goalGeometry, pinesGeometry, pitchGeometry, rocksGeometry, standsGeometry,
   tileBaseGeometry, tileTopGeometry, waterGeometry,
 } from './geometry';
+import { Ambient } from './ambient';
 import type { HexMapApi, MapInsets, MapTile } from './types';
 
 const SQRT3 = Math.sqrt(3);
@@ -17,6 +18,8 @@ const PARTICLE_COUNT = 72;
 const MAX_PX_PER_UNIT = 62;
 const MAX_ZOOM = 3.2;
 const MIN_ZOOM = 0.7;
+// The scenery in the sea only drifts, so it is drawn at about 30 frames a second.
+const AMBIENT_FRAME_MS = 33;
 
 const CAMERA_DIR = new Vector3(0, 1, 0.74).normalize();
 
@@ -87,6 +90,9 @@ export class HexMap implements HexMapApi {
   private particles: Particle[] = [];
   private particleMesh: InstancedMesh;
   private nextParticle = 0;
+  private ambient = new Ambient(WATER_Y);
+  private tall = false;
+  private idle = 0;
 
   private geoTop = tileTopGeometry();
   private geoBase = tileBaseGeometry();
@@ -142,6 +148,7 @@ export class HexMap implements HexMapApi {
     water.position.y = WATER_Y - 0.02;
     this.scene.add(water);
     this.scene.add(this.island);
+    this.scene.add(this.ambient.group);
 
     this.camera.up.set(0, 1, 0);
     this.camera.position.copy(CAMERA_DIR).multiplyScalar(120);
@@ -228,6 +235,11 @@ export class HexMap implements HexMapApi {
     this.width = Math.max(1, rect.width);
     this.height = Math.max(1, rect.height);
     this.renderer.setSize(this.width, this.height, false);
+    if (this.tiles.size && this.height > this.width !== this.tall) {
+      this.tall = !this.tall;
+      this.ambient.build([...this.tiles.values()].map((t) => t.tile), performance.now(), this.tall);
+      this.wake();
+    }
     this.computeFit();
     this.updateCamera();
     // Resizing clears the canvas, so redraw now to avoid a blank flash when a phone rotates.
@@ -237,6 +249,7 @@ export class HexMap implements HexMapApi {
   destroy() {
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.idle);
     const c = this.canvas;
     c.removeEventListener('pointerdown', this.onPointerDown);
     c.removeEventListener('pointermove', this.onPointerMove);
@@ -349,6 +362,11 @@ export class HexMap implements HexMapApi {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
+    // The scenery pops in once the island has landed.
+    const landed = next.reduce((most, t, i) => Math.max(most, distances[i] * 45 + (t.decor % 60)), 0);
+    this.tall = this.height > this.width;
+    this.ambient.build(next, now + landed + ENTER_MS, this.tall);
+
     this.computeBounds();
     this.computeFit();
     this.updateCamera();
@@ -494,6 +512,7 @@ export class HexMap implements HexMapApi {
   private onContextLost = (e: Event) => {
     e.preventDefault();
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.idle);
     this.raf = 0;
   };
 
@@ -506,6 +525,7 @@ export class HexMap implements HexMapApi {
   }
 
   private wake() {
+    clearTimeout(this.idle);
     if (this.raf || this.destroyed) return;
     this.lastFrame = performance.now();
     this.raf = requestAnimationFrame(this.frame);
@@ -517,8 +537,10 @@ export class HexMap implements HexMapApi {
     this.lastFrame = now;
     const animating = this.stepAnims(now);
     const particles = this.stepParticles(dt);
+    const ambient = this.ambient.step(now);
     this.renderer.render(this.scene, this.camera);
-    if (animating || particles) this.wake();
+    if (animating || particles || ambient === 2) this.wake();
+    else if (ambient === 1) this.idle = window.setTimeout(() => this.wake(), AMBIENT_FRAME_MS);
   };
 
   private stepAnims(now: number): boolean {
