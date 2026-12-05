@@ -1,4 +1,4 @@
-import type { ColorId, GameSettings, StoreItem } from './settings';
+import type { ColorId, GameSettings, StoreItem, TopicId } from './settings';
 
 // Client to server
 export type ClientMessage =
@@ -13,6 +13,7 @@ export type ClientMessage =
   | { t: 'start' }
   | { t: 'teamName'; name: string }
   | { t: 'answer'; battleId: number; question: number; option: number }
+  | { t: 'removeTwo'; battleId: number; question: number }
   | { t: 'buy'; itemId: string }
   | { t: 'nextWave' }
   | { t: 'spectate'; battleId: number | null }
@@ -104,6 +105,8 @@ export interface BattleSummary {
   scoreB: number;
   question: number;
   sudden: boolean;
+  // Every question in the round is on this topic, sudden death included.
+  topic: TopicId;
   finished: boolean;
   winner: string | null;
 }
@@ -120,6 +123,8 @@ export interface MyBattleView {
   text: string | null;
   options: string[] | null;
   myAnswer: number | null;
+  // Wrong answers this player paid to remove from the current question. Only they see it.
+  removed: number[];
   opponentAnswered: boolean;
   // Only present once the question is revealed.
   correct: number | null;

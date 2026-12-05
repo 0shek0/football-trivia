@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { awards, costForWaves, leaderboard, type GamePlayerView } from '@tb/shared';
 import { applyWaveResults } from '../src/capture';
+import { chooseDeath } from '../src/questions';
 import {
   advanceBattle, allTeamsNamed, buyItem, closeQuestion, costForWave, createGame, finishBattle, finishNaming, markLeft,
-  openQuestion, resolveWave, setTeamName, setWatching, startWave, submitAnswer, wavesToNextCost,
+  openQuestion, removeTwo, resolveWave, setTeamName, setWatching, startWave, submitAnswer, wavesToNextCost,
 } from '../src/game';
 import { addPlayer, createLobby, mapSize, nameError, setColor, setTeam, startError, updateSettings } from '../src/lobby';
 import { hexDistance, strandedPatches } from '../src/map';
@@ -271,6 +272,44 @@ describe('a round', () => {
     expect(battle.scoreB).toBe(0);
   });
 
+  it('removing two answers costs 2 credits and takes away two wrong ones for that player only', () => {
+    const { game, bank, rng, battle } = setup();
+    const a = game.players.find((p) => p.id === battle.a)!;
+    a.credits = 3;
+    expect(removeTwo(game, battle, a.id, rng)).toBe(true);
+    expect(a.credits).toBe(1);
+    expect(battle.removedA).toHaveLength(2);
+    expect(battle.removedA).not.toContain(battle.current!.correct);
+    expect(battle.removedB).toEqual([]);
+    // Once per question, and removed answers can't be picked.
+    a.credits = 5;
+    expect(removeTwo(game, battle, a.id, rng)).toBe(false);
+    expect(a.credits).toBe(5);
+    expect(submitAnswer(battle, a.id, battle.removedA[0])).toBe(false);
+    expect(submitAnswer(battle, a.id, battle.current!.correct)).toBe(true);
+    // Gone for the next question.
+    closeQuestion(game, battle);
+    advanceBattle(game, battle, bank, rng);
+    expect(battle.removedA).toEqual([]);
+  });
+
+  it('removing two answers needs 2 credits and an unanswered open question', () => {
+    const { game, rng, battle } = setup();
+    const a = game.players.find((p) => p.id === battle.a)!;
+    const b = game.players.find((p) => p.id === battle.b)!;
+    a.credits = 1;
+    expect(removeTwo(game, battle, a.id, rng)).toBe(false);
+    expect(a.credits).toBe(1);
+    b.credits = 2;
+    submitAnswer(battle, b.id, 0);
+    expect(removeTwo(game, battle, b.id, rng)).toBe(false);
+    a.credits = 2;
+    closeQuestion(game, battle);
+    expect(removeTwo(game, battle, a.id, rng)).toBe(false);
+    expect(a.credits).toBe(2);
+    expect(removeTwo(game, battle, 'nobody', rng)).toBe(false);
+  });
+
   it('rule 6: ties go to sudden death until one is right and one is wrong', () => {
     const { game, bank, rng, battle } = setup();
     for (let i = 0; i < 5; i++) {
@@ -397,6 +436,58 @@ describe('question sets', () => {
       for (const b of game.battles) finishBattle(game, b, b.a, false);
       game.completedWaves = 0; // no land changes needed for this check
       for (const p of game.players) expect(new Set(p.setsPlayed).size).toBe(p.setsPlayed.length);
+    }
+  });
+
+  it("gives each round its set's topic and draws topics evenly, however many sets each has", () => {
+    // Football has three times the sets of each other topic, as in the real pool.
+    const base = makeBank(4);
+    const bank = {
+      ...base,
+      sets: Array.from({ length: 240 }, (_, i) => ({
+        ...base.sets[0],
+        id: `t${i}`,
+        topic: i < 120 ? ('football' as const) : (['geography', 'history', 'general'] as const)[i % 3],
+      })),
+    };
+    const rng = seededRng(5);
+    const counts: Record<string, number> = {};
+    for (let g = 0; g < 40; g++) {
+      const game = createGame(makeLobby(8), rng);
+      for (let w = 0; w < 5; w++) {
+        startWave(game, bank, rng);
+        for (const b of game.battles) {
+          expect(b.topic).toBe(bank.sets.find((s) => s.id === b.setId)!.topic);
+          counts[b.topic] = (counts[b.topic] ?? 0) + 1;
+          finishBattle(game, b, b.a, false);
+        }
+        game.completedWaves = 0;
+      }
+    }
+    // 800 rounds, so about 200 each.
+    for (const topic of ['football', 'geography', 'history', 'general']) {
+      expect(counts[topic]).toBeGreaterThan(160);
+      expect(counts[topic]).toBeLessThan(240);
+    }
+  });
+
+  it("draws sudden death questions from the round's topic, even once they are used up", () => {
+    const bank = makeBank(60, 40); // 10 death questions per topic
+    const rng = seededRng(13);
+    for (const topic of ['football', 'geography', 'history', 'general'] as const) {
+      const game = createGame(makeLobby(2), rng);
+      startWave(game, bank, rng);
+      const battle = game.battles[0];
+      battle.topic = topic;
+      const a = game.players.find((p) => p.id === battle.a)!;
+      const b = game.players.find((p) => p.id === battle.b)!;
+      const seen = new Set<string>();
+      for (let i = 0; i < 25; i++) {
+        const id = chooseDeath(game, bank, battle, a, b, rng).id;
+        expect(bank.death.find((q) => q.id === id)!.topic).toBe(topic);
+        seen.add(id);
+      }
+      expect(seen.size).toBe(10);
     }
   });
 
@@ -605,8 +696,8 @@ describe('last stand', () => {
     finishNaming(game, rng);
     const member = (side: string, i: number) => game.players.filter((p) => p.sideId === side)[i].id;
     const battle = (id: number, a: string, b: string): Battle => ({
-      id, a, b, setId: 'x', questionIndex: 0, sudden: false, suddenCount: 0, scoreA: 0, scoreB: 0,
-      stage: 'question', current: null, answerA: null, answerB: null, winner: null, finishOrder: null, forfeit: false,
+      id, a, b, setId: 'x', topic: 'football', questionIndex: 0, sudden: false, suddenCount: 0, scoreA: 0, scoreB: 0,
+      stage: 'question', current: null, answerA: null, answerB: null, removedA: [], removedB: [], winner: null, finishOrder: null, forfeit: false,
     });
     const b1 = battle(1, member('t-1', 0), member('t-0', 0));
     const b2 = battle(2, member('t-2', 0), member('t-1', 1));

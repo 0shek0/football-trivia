@@ -1,4 +1,4 @@
-import type { BattleStage, ColorId, GamePhase, GameSettings, WaveEvent } from '@tb/shared';
+import type { BattleStage, ColorId, GamePhase, GameSettings, TopicId, WaveEvent } from '@tb/shared';
 
 export type Rng = () => number;
 
@@ -9,14 +9,20 @@ export interface Question {
   wrong: [string, string, string];
 }
 
+// Sudden death questions follow the round's topic.
+export interface DeathQuestion extends Question {
+  topic: TopicId;
+}
+
 export interface QuestionSet {
   id: string;
+  topic: TopicId;
   questions: Question[];
 }
 
 export interface QuestionBank {
   sets: QuestionSet[];
-  death: Question[];
+  death: DeathQuestion[];
 }
 
 export interface ServedQuestion {
@@ -73,6 +79,8 @@ export interface Battle {
   a: string;
   b: string;
   setId: string;
+  // The set's topic, shown by the raffle before the round. Sudden death questions share it.
+  topic: TopicId;
   questionIndex: number;
   sudden: boolean;
   suddenCount: number;
@@ -82,6 +90,9 @@ export interface Battle {
   current: ServedQuestion | null;
   answerA: number | null;
   answerB: number | null;
+  // Wrong answers each player paid to remove from the current question.
+  removedA: number[];
+  removedB: number[];
   winner: string | null;
   finishOrder: number | null;
   forfeit: boolean;

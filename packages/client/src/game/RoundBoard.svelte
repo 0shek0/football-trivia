@@ -1,7 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { colorHex, LIMITS, type BattleStage, type GameView } from '@tb/shared';
+  import { colorHex, LIMITS, topicName, type BattleStage, type GameView } from '@tb/shared';
   import { app } from '../lib/store.svelte';
+  import { TOPIC_COLOR } from '../lib/topics';
+  import TopicIcon from './TopicIcon.svelte';
+  import TopicRaffle from './TopicRaffle.svelte';
 
   interface Fighter {
     id: string;
@@ -24,6 +27,7 @@
     optionState,
     onOption,
     status,
+    tools,
     top,
     mark,
     finished,
@@ -41,6 +45,8 @@
     optionState: (i: number) => string;
     onOption?: (i: number) => void;
     status: Snippet;
+    // Extra controls in the question card's top left corner.
+    tools?: Snippet;
     top?: Snippet;
     mark?: Snippet<[number]>;
     finished?: Snippet;
@@ -53,6 +59,7 @@
   };
 
   const questionKey = $derived(`${battleId}-${sudden}-${question}`);
+  const roundTopic = $derived(game.battles.find((b) => b.id === battleId)?.topic ?? 'football');
   const totalMs = $derived(game.questionTimeSec * 1000);
 
   const secs = $derived(app.secondsLeft(app.battleDeadline));
@@ -102,11 +109,15 @@
         <div class="pop vs-name" style="--c:{sideColor(left.id)}"><i class="hex"></i> {left.name}</div>
         <div class="vs pop">VS</div>
         <div class="pop vs-name" style="--c:{sideColor(right.id)}"><i class="hex"></i> {right.name}</div>
+        {#key battleId}
+          <TopicRaffle topic={roundTopic} {msLeft} />
+        {/key}
         <p class="soft stakes">The loser gives up {game.cost} {game.cost === 1 ? 'hexagon' : 'hexagons'}</p>
       </div>
     {:else if stage === 'finished'}
       {@render finished?.()}
     {:else}
+      <p class="topic" style="--c:{TOPIC_COLOR[roundTopic]}"><TopicIcon topic={roundTopic} /> {topicName(roundTopic)}</p>
       <div class="timer" class:low={lowTime} aria-hidden="true">
         {#if stage === 'question'}
           {#key questionKey}
@@ -116,7 +127,8 @@
       </div>
 
       {#key questionKey}
-        <div class="card rise">
+        <div class="card rise" class:has-tools={!!tools}>
+          {@render tools?.()}
           <div class="clock" class:low={lowTime}>{stage === 'question' ? secs : ''}</div>
           <h2 lang="ar" dir="rtl">{text}</h2>
         </div>
@@ -132,7 +144,7 @@
             class="option {optionState(i)}"
             onpointerdown={() => onOption?.(i)}
             onclick={() => onOption?.(i)}
-            disabled={stage !== 'question' || !onOption}
+            disabled={stage !== 'question' || !onOption || optionState(i).includes('gone')}
           >
             <span lang="ar" dir="rtl">{option}</span>
             {@render mark?.(i)}
@@ -225,6 +237,17 @@
   }
   .pips i.now {
     background: var(--gold);
+  }
+  .topic {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin: 6px 0 -2px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c);
+    flex: none;
   }
   .intro {
     flex: 1;
@@ -385,6 +408,15 @@
       transform: scale(1);
     }
   }
+  /* Taken away by the remove-two power. */
+  .option.gone {
+    opacity: 0.18;
+    box-shadow: none;
+    transform: translateY(4px);
+  }
+  .option.gone span {
+    text-decoration: line-through;
+  }
   .option.wrong {
     background: var(--bad);
     box-shadow: 0 5px 0 var(--bad-edge);
@@ -407,11 +439,27 @@
     .card {
       padding: 8px 40px 8px 12px;
     }
+    .card.has-tools {
+      padding-top: 32px;
+    }
     .timer {
       margin: 6px 0;
     }
     .status {
       min-height: 22px;
+    }
+    .intro {
+      gap: 4px;
+    }
+    .vs {
+      font-size: 40px;
+      margin: 0;
+    }
+    .vs-name {
+      font-size: 20px;
+    }
+    .stakes {
+      margin-top: 6px;
     }
   }
 </style>

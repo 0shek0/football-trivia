@@ -1,9 +1,13 @@
-// Builds content/questions/standard.json from the topic files in content/questions/pools.
-// Sets mix topics, so one round never feels like five questions on the same thing.
+// Builds content/questions/standard.json from the pool files in content/questions/pools/<topic>/.
+// Every set stays inside one topic, so the raffle before a round can name it. Within a topic,
+// sets mix its pool files, so one round never feels like five questions on the same thing.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import type { RawQuestion } from './question-rules';
+import { TOPICS } from '../packages/shared/src/settings';
+import type { RawQuestion, RawSet } from './question-rules';
 
 const dir = new URL('../content/questions/', import.meta.url);
+// Set ids keep a letter per topic. Football keeps "s" so older ids stay valid.
+const PREFIX: Record<string, string> = { football: 's', geography: 'g', history: 'h', general: 'k' };
 
 // Fixed seed: rebuilding with the same questions always gives the same sets.
 let state = 2024;
@@ -22,19 +26,23 @@ const shuffle = <T>(items: T[]): T[] => {
   return items;
 };
 
-const files = readdirSync(new URL('pools/', dir)).filter((f) => f.endsWith('.json')).sort();
-const topics = files.map((f) => shuffle(JSON.parse(readFileSync(new URL(`pools/${f}`, dir), 'utf8')) as RawQuestion[]));
-const sizes = topics.map((t) => t.length);
-const total = sizes.reduce((sum, n) => sum + n, 0);
-
-const sets: { id: string; questions: RawQuestion[] }[] = [];
-for (;;) {
-  // Draw from the fullest topics, and never the same topic twice in a set.
-  const picks = topics.filter((t) => t.length > 0).sort((a, b) => b.length - a.length).slice(0, 5);
-  if (picks.length < 5) break;
-  sets.push({ id: `s${String(sets.length + 1).padStart(3, '0')}`, questions: shuffle(picks.map((t) => t.pop()!)) });
+const sets: RawSet[] = [];
+for (const { id: topic } of TOPICS) {
+  const folder = new URL(`pools/${topic}/`, dir);
+  const files = readdirSync(folder).filter((f) => f.endsWith('.json')).sort();
+  const pools = files.map((f) => shuffle(JSON.parse(readFileSync(new URL(f, folder), 'utf8')) as RawQuestion[]));
+  const total = pools.reduce((sum, p) => sum + p.length, 0);
+  let made = 0;
+  for (;;) {
+    // Draw from the fullest pools, and never the same pool twice in a set.
+    const picks = pools.filter((p) => p.length > 0).sort((a, b) => b.length - a.length).slice(0, 5);
+    if (picks.length < 5) break;
+    made++;
+    sets.push({ id: `${PREFIX[topic]}${String(made).padStart(3, '0')}`, topic, questions: shuffle(picks.map((p) => p.pop()!)) });
+  }
+  console.log(`${topic}: ${files.length} pools, ${total} questions, ${made} sets, ${total - made * 5} unused`);
+  files.forEach((f, i) => console.log(`  ${f}: ${JSON.parse(readFileSync(new URL(f, folder), 'utf8')).length}`));
 }
 
 writeFileSync(new URL('standard.json', dir), `[\n${sets.map((s) => JSON.stringify(s)).join(',\n')}\n]\n`);
-console.log(`${files.length} topics, ${total} questions, ${sets.length} sets, ${total - sets.length * 5} unused`);
-files.forEach((f, i) => console.log(`  ${f}: ${sizes[i]}`));
+console.log(`${sets.length} sets in all`);

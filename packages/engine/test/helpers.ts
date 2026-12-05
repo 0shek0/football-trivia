@@ -1,4 +1,4 @@
-import type { GameSettings } from '@tb/shared';
+import { TOPICS, type GameSettings } from '@tb/shared';
 import { addPlayer, createLobby, updateSettings, type Lobby } from '../src/lobby';
 import type { QuestionBank } from '../src/types';
 
@@ -7,9 +7,10 @@ export function makeBank(setCount = 60, deathCount = 40): QuestionBank {
   return {
     sets: Array.from({ length: setCount }, (_, s) => ({
       id: `s${s}`,
+      topic: TOPICS[s % TOPICS.length].id,
       questions: Array.from({ length: 5 }, (_, i) => q(`s${s}-${i}`)),
     })),
-    death: Array.from({ length: deathCount }, (_, i) => q(`d${i}`)),
+    death: Array.from({ length: deathCount }, (_, i) => ({ ...q(`d${i}`), topic: TOPICS[i % TOPICS.length].id })),
   };
 }
 

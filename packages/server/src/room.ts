@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { ClientMessage, RoomView, ServerMessage, Timers } from '@tb/shared';
 import {
   addPlayer, advanceBattle, allTeamsNamed, autoNameTeam, battleOf, bothAnswered, buyItem, cleanName, closeQuestion, createGame,
-  createLobby, finishNaming, markLeft, nameError, openQuestion, removePlayer, resolveWave, setColor, setReady, setTeam, setTeamName,
+  createLobby, finishNaming, markLeft, nameError, openQuestion, removePlayer, removeTwo, resolveWave, setColor, setReady, setTeam, setTeamName,
   setWatching, startError, startWave, submitAnswer, updateSettings, waveComplete,
   type Battle, type GameState, type Lobby, type QuestionBank, type Rng,
 } from '@tb/engine';
@@ -175,6 +175,14 @@ export class Room {
       case 'answer':
         ok = this.answer(playerId, msg.battleId, msg.question, msg.option);
         break;
+      case 'removeTwo': {
+        const battle = this.game?.battles.find((b) => b.id === msg.battleId);
+        if (!battle || this.game!.phase !== 'wave') return false;
+        // Like answers, a late tap from the previous question must not apply to this one.
+        if (msg.question !== (battle.sudden ? battle.suddenCount : battle.questionIndex + 1)) return false;
+        ok = removeTwo(this.game!, battle, playerId, this.rng);
+        break;
+      }
       case 'buy':
         if (!this.game || typeof msg.itemId !== 'string') return false;
         ok = buyItem(this.game, playerId, msg.itemId);

@@ -4,10 +4,10 @@ import { normalize, validateQuestions } from './question-rules';
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../content/questions/${name}.json`, import.meta.url), 'utf8'));
 const good = { q: 'من فاز بكأس العالم؟', correct: 'البرازيل', wrong: ['إيطاليا', 'فرنسا', 'ألمانيا'] };
-const set = (questions: typeof good[]) => [{ id: 's1', questions }];
-const fill = (extra: typeof good) =>
-  set([extra, { ...good, q: 'السؤال الثاني هنا؟' }, { ...good, q: 'السؤال الثالث هنا؟' }, { ...good, q: 'السؤال الرابع هنا؟' }, { ...good, q: 'السؤال الخامس هنا؟' }]);
-const errorsFor = (extra: typeof good) => validateQuestions(fill(extra), []).errors.join('\n');
+const set = (questions: typeof good[], topic = 'football') => [{ id: 's1', topic, questions }];
+const fill = (extra: typeof good, topic = 'football') =>
+  set([extra, { ...good, q: 'السؤال الثاني هنا؟' }, { ...good, q: 'السؤال الثالث هنا؟' }, { ...good, q: 'السؤال الرابع هنا؟' }, { ...good, q: 'السؤال الخامس هنا؟' }], topic);
+const errorsFor = (extra: typeof good, topic = 'football') => validateQuestions(fill(extra, topic), []).errors.join('\n');
 
 describe('question content', () => {
   it('passes validation', () => {
@@ -42,7 +42,24 @@ describe('question content', () => {
     expect(errorsFor({ ...good, correct: 'Brazil' })).toContain('English letters');
   });
 
-  it('rejects years outside 1950-2024', () => {
+  it('needs a known topic on every set', () => {
+    expect(errorsFor(good, 'cooking')).toContain('unknown topic');
+    expect(errorsFor(good, 'geography')).toBe('');
+  });
+
+  it('has 100 rounds for every topic', () => {
+    const sets = read('standard') as { topic: string }[];
+    for (const topic of ['football', 'geography', 'history', 'general']) {
+      expect(sets.filter((s) => s.topic === topic).length).toBeGreaterThanOrEqual(100);
+    }
+  });
+
+  it('lets other topics go back before 1950, but nothing goes past 2024', () => {
+    expect(errorsFor({ ...good, q: 'في أي عام سقطت غرناطة 1492؟' }, 'history')).toBe('');
+    expect(errorsFor({ ...good, q: 'ماذا حدث في عام 2030؟' }, 'history')).toContain('year 2030');
+  });
+
+  it('rejects football years outside 1950-2024', () => {
     expect(errorsFor({ ...good, q: 'من فاز بكأس العالم 1930؟' })).toContain('year 1930');
     expect(errorsFor({ ...good, correct: '2025' })).toContain('year 2025');
     expect(errorsFor({ ...good, q: 'من فاز بكأس العالم 1950؟' })).toBe('');

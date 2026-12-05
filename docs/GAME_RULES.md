@@ -10,7 +10,7 @@ Each rule is marked by where it came from:
 
 ## 1. Overview
 
-A 2-8 player online football trivia game played on a Catan-style hexagon map. Players or teams fight trivia rounds, and winners capture the losers' hexagons.
+A 2-8 player online trivia game, centred on football, played on a Catan-style hexagon map. Players or teams fight trivia rounds, and winners capture the losers' hexagons.
 
 - **Win:** one player or team controls every hexagon. [Owner]
 - **Elimination:** a player or team with no hexagons is out instantly, except for a team's last stand (section 11). [Owner]
@@ -111,6 +111,9 @@ How stats are counted: [Assumed]
 ## 9. A round (rules 6 and 10)
 
 - A round has 5 questions, each with 4 options and exactly 1 correct answer. [Owner]
+- **Topic raffle:** every round's 5 questions share one topic: football, geography, history or general knowledge. Before the first question, a raffle reel spins through the topics and stops on the round's topic, so both players know what is coming. [Owner]
+- The raffle runs during the round's opening screen, which now lasts 4 s instead of 2.5 s. The spin takes 2.4 s, and someone arriving partway through joins the spin where it is. With reduced motion turned on, the topic shows straight away. [Assumed]
+- The topic stays on screen under the score during the round. [Assumed]
 - Each correct answer is worth 1 point. [Owner]
 - Each question has a time limit, 10 s by default. [Owner]
 - **Synced play:** both players get the same question at the same time. It reveals and moves on when both have answered or the timer ends. [Confirmed]
@@ -124,13 +127,15 @@ How stats are counted: [Assumed]
 - Death questions are shown one at a time.
 - One player right and the other wrong ends the round.
 - Both right or both wrong moves on to another death question.
+- Death questions are on the round's topic, like its 5 questions. [Owner]
 
 ## 10. Question pools (rule 6)
 
-- **Standard pool:** at least 1000-1500 questions in sets of 5, so 200-300 sets. [Owner]
-- **Death pool:** at least 200 questions. [Owner]
+- **Standard pool:** at least 1000-1500 questions in sets of 5, so 200-300 sets. [Owner] Football has 1040 questions (208 sets). Geography, history and general knowledge have 500 each (100 sets each), kept easy to medium. [Owner]
+- **Topics:** a round's topic is drawn evenly from the four, among those with a set neither player has played, so each comes up about a quarter of the time even though football has twice the sets. [Assumed]
+- **Death pool:** at least 200 questions per topic. [Owner] Each of the four topics has 200, so 800 in all.
 - **Language:** all questions and answers are in Arabic. [Owner]
-- **Period:** topics are from 1950 to 2024, nothing earlier or later. [Owner] General questions about the laws of the game count as timeless. [Assumed]
+- **Period:** football questions are from 1950 to 2024, nothing earlier or later. [Owner] General questions about the laws of the game count as timeless. [Assumed] History and the other new topics can go back further, but nothing in any topic is after 2024. [Assumed]
 - A round gets a random set. No two rounds in progress can use the same set. [Owner]
 - A player never plays the same set twice in one game. [Owner]
 - Death questions follow the same two limits. [Assumed]
@@ -171,6 +176,15 @@ How stats are counted: [Assumed]
 - Credits last for one game. [Assumed]
 - The store is open from the map while waiting, including for eliminated players, and during the break between waves. It isn't on the spectating screen. [Assumed]
 
+**Remove 2**, spent during a question rather than bought in the store:
+
+- A button on the question costs 2 credits and removes two wrong answers, for that question only. [Owner]
+- Once per question, and only before answering while the timer runs. [Assumed]
+- It works in sudden death too. [Assumed]
+- The server picks the two at random from the three wrong answers, so the right one is never sent early. [Assumed]
+- Only the player who paid sees it; the opponent and spectators are not told. [Assumed]
+- The button shows greyed out when the player has fewer than 2 credits. [Assumed]
+
 ## 13. Connection problems [Assumed]
 
 - A disconnected player can return to their seat automatically using a saved token. This matters on phones, where switching apps often drops the connection.
@@ -186,5 +200,6 @@ Everything marked [Assumed] above is open to change. These have the biggest effe
 2. A player with no legal opponent sits out rather than repeating an opponent (section 8).
 3. All 5 questions are played even after the result is decided (section 9).
 4. Answer speed never affects the score (section 9).
-5. Credits are per player and reset each game (section 12).
-6. Players who leave stay on the map and lose instantly until captured (section 13).
+5. Each topic comes up equally often, so football is a quarter of rounds (section 10).
+6. Credits are per player and reset each game (section 12).
+7. Players who leave stay on the map and lose instantly until captured (section 13).

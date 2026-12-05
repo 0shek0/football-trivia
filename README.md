@@ -42,13 +42,13 @@ All colors, corner sizes and fonts are design tokens at the top of [packages/cli
 
 ## Adding questions
 
-All questions are in Arabic and cover 1950-2024, and the validator rejects anything else. Standard questions live by topic in [content/questions/pools](content/questions/pools), and death questions in [death.json](content/questions/death.json). Answer order is shuffled when served:
+All questions are in Arabic. Football questions cover 1950-2024, and nothing in any topic may be after 2024; the validator rejects anything else. Standard questions live in one folder per round topic (`football`, `geography`, `history`, `general`) under [content/questions/pools](content/questions/pools), each split into several files by subject. Death questions are in [death.json](content/questions/death.json), each tagged with its topic; sudden death draws from the round's topic. Answer order is shuffled when served:
 
 ```json
 { "q": "نص السؤال؟", "correct": "الإجابة الصحيحة", "wrong": ["خطأ 1", "خطأ 2", "خطأ 3"] }
 ```
 
-After changing a topic file, rebuild the mixed 5-question sets and check them:
+After changing a pool file, rebuild the 5-question sets and check them. Each set stays inside one topic and mixes that topic's files:
 
 ```bash
 npm run build:questions

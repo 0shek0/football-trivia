@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import type { ClientMessage, RoomView, ServerMessage } from '@tb/shared';
-import { TIMERS } from '@tb/shared';
+import { TIMERS, TOPICS } from '@tb/shared';
 import { loadBank } from '../src/bank';
 import { Hub, type HubTimers } from '../src/hub';
 
@@ -46,6 +46,9 @@ class Bot {
   // Views that announced a cost rise, and those that did so before every round had finished.
   rises = 0;
   earlyRises = 0;
+  // Round topics seen, and rounds that arrived without a known topic.
+  topics = new Set<string>();
+  badTopics = 0;
   autoplay = true;
   private waiters: { test: () => boolean; resolve: () => void }[] = [];
   private answered = new Set<string>();
@@ -72,6 +75,10 @@ class Bot {
       const b = msg.state.game?.myBattle;
       if (b && b.stage === 'question' && (b.correct !== null || b.opponentAnswer !== null)) this.leaks++;
       const g = msg.state.game;
+      for (const round of g?.battles ?? []) {
+        if (TOPICS.some((t) => t.id === round.topic)) this.topics.add(round.topic);
+        else this.badTopics++;
+      }
       if (g?.costJustRose) {
         this.rises++;
         if (g.phase === 'wave' || g.battles.some((x) => !x.finished)) this.earlyRises++;
@@ -192,6 +199,8 @@ describe('multiplayer server', () => {
     await Promise.all(bots.map((b) => b.until(() => b.state?.game?.phase === 'game_over', 50_000)));
     const g = bots[0].state!.game!;
     expect(g.sides.every((s) => s.name.startsWith('Bots '))).toBe(true);
+    // Every round names its topic for the raffle.
+    expect(bots.every((b) => b.badTopics === 0 && b.topics.size > 0)).toBe(true);
     closeAll(bots);
   });
 

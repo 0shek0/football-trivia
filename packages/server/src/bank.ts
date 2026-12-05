@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { TopicId } from '@tb/shared';
 import type { Question, QuestionBank } from '@tb/engine';
 
 interface RawQuestion {
@@ -14,10 +15,10 @@ const toQuestion = (id: string, raw: RawQuestion): Question => ({ id, text: raw.
 
 // Stays on the server. Players only ever receive the question being played.
 export function loadBank(): QuestionBank {
-  const sets = read<{ id: string; questions: RawQuestion[] }[]>('standard');
-  const death = read<(RawQuestion & { id: string })[]>('death');
+  const sets = read<{ id: string; topic: TopicId; questions: RawQuestion[] }[]>('standard');
+  const death = read<(RawQuestion & { id: string; topic: TopicId })[]>('death');
   return {
-    sets: sets.map((s) => ({ id: s.id, questions: s.questions.map((q, i) => toQuestion(`${s.id}-${i + 1}`, q)) })),
-    death: death.map((q) => toQuestion(q.id, q)),
+    sets: sets.map((s) => ({ id: s.id, topic: s.topic, questions: s.questions.map((q, i) => toQuestion(`${s.id}-${i + 1}`, q)) })),
+    death: death.map((q) => ({ ...toQuestion(q.id, q), topic: q.topic })),
   };
 }

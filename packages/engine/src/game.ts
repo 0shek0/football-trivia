@@ -1,4 +1,4 @@
-import { costForWaves, LIMITS, randomCostRange, STORE_ITEMS, type StoreItem } from '@tb/shared';
+import { costForWaves, LIMITS, randomCostRange, REMOVE_TWO_COST, STORE_ITEMS, type StoreItem } from '@tb/shared';
 import type { Lobby } from './lobby';
 import type { Battle, GameState, Player, QuestionBank, Rng, Side } from './types';
 import { applyWaveResults } from './capture';
@@ -150,11 +150,13 @@ export function startWave(game: GameState, bank: QuestionBank, rng: Rng) {
   for (const [aId, bId] of shuffled(plan.pairs, rng)) {
     const a = game.players.find((p) => p.id === aId)!;
     const b = game.players.find((p) => p.id === bId)!;
+    const setId = chooseSet(game, bank, a, b, rng);
     const battle: Battle = {
       id: game.nextBattleId++,
       a: aId,
       b: bId,
-      setId: chooseSet(game, bank, a, b, rng),
+      setId,
+      topic: bank.sets.find((s) => s.id === setId)!.topic,
       questionIndex: -1,
       sudden: false,
       suddenCount: 0,
@@ -164,6 +166,8 @@ export function startWave(game: GameState, bank: QuestionBank, rng: Rng) {
       current: null,
       answerA: null,
       answerB: null,
+      removedA: [],
+      removedB: [],
       winner: null,
       finishOrder: null,
       forfeit: false,
@@ -181,6 +185,8 @@ export function battleOf(game: GameState, playerId: string): Battle | null {
 export function openQuestion(game: GameState, battle: Battle, bank: QuestionBank, rng: Rng) {
   battle.answerA = null;
   battle.answerB = null;
+  battle.removedA = [];
+  battle.removedB = [];
   battle.stage = 'question';
   if (battle.sudden) {
     const a = game.players.find((p) => p.id === battle.a)!;
@@ -197,9 +203,26 @@ export function openQuestion(game: GameState, battle: Battle, bank: QuestionBank
 
 export function submitAnswer(battle: Battle, playerId: string, option: number): boolean {
   if (battle.stage !== 'question' || !Number.isInteger(option) || option < 0 || option > 3) return false;
+  if ((playerId === battle.a ? battle.removedA : battle.removedB).includes(option)) return false;
   if (playerId === battle.a && battle.answerA === null) battle.answerA = option;
   else if (playerId === battle.b && battle.answerB === null) battle.answerB = option;
   else return false;
+  return true;
+}
+
+// Spends credits to take two wrong answers off this player's screen for the current question.
+export function removeTwo(game: GameState, battle: Battle, playerId: string, rng: Rng): boolean {
+  const player = game.players.find((p) => p.id === playerId);
+  if (!player || battle.stage !== 'question' || !battle.current || player.credits < REMOVE_TWO_COST) return false;
+  const isA = playerId === battle.a;
+  if (!isA && playerId !== battle.b) return false;
+  const answer = isA ? battle.answerA : battle.answerB;
+  const removed = isA ? battle.removedA : battle.removedB;
+  if (answer !== null || removed.length) return false;
+  const wrong = [0, 1, 2, 3].filter((i) => i !== battle.current!.correct);
+  const keep = wrong[Math.floor(rng() * wrong.length)];
+  removed.push(...wrong.filter((i) => i !== keep));
+  player.credits -= REMOVE_TWO_COST;
   return true;
 }
 

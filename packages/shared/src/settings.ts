@@ -37,7 +37,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export const TIMERS = {
   teamNamingMs: 60_000,
   startCountdownMs: 10_000,
-  battleIntroMs: 2_500,
+  // Long enough for the topic raffle to spin and land before the first question.
+  battleIntroMs: 4_000,
   revealMs: 2_000,
   disconnectGraceMs: 60_000,
 };
@@ -58,6 +59,22 @@ export type ColorId = (typeof COLORS)[number]['id'];
 export function colorHex(id: ColorId): string {
   return COLORS.find((c) => c.id === id)!.hex;
 }
+
+// Every round's five questions come from one topic, drawn by the raffle before it starts.
+export const TOPICS = [
+  { id: 'football', name: 'Football' },
+  { id: 'geography', name: 'Geography' },
+  { id: 'history', name: 'History' },
+  { id: 'general', name: 'General knowledge' },
+] as const;
+export type TopicId = (typeof TOPICS)[number]['id'];
+
+export function topicName(id: TopicId): string {
+  return TOPICS.find((t) => t.id === id)?.name ?? id;
+}
+
+// During a question a player can pay this many credits to remove two wrong answers, once per question.
+export const REMOVE_TWO_COST = 2;
 
 export interface StoreItem {
   id: string;
